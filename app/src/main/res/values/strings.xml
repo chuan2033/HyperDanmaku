@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">HyperDanmaku</string>
+    <string name="module_description">让澎湃 OS 的弹幕通知完整显示</string>
+
+    <string name="status_active">模块已激活</string>
+    <string name="status_active_summary">%1$s %2$s · API %3$d</string>
+    <string name="status_inactive">模块未激活</string>
+    <string name="status_inactive_summary">请在 LSPosed 中启用本模块，然后重新打开此页面</string>
+
+    <string name="section_text">文字</string>
+    <string name="full_text">完整显示</string>
+    <string name="full_text_summary">取消官方竖屏 11 字、横屏 31 字的限制</string>
+    <string name="limit_length">限制字数</string>
+    <string name="limit_length_summary">超出上限的部分显示为省略号，字数包含发送者名字</string>
+    <string name="max_portrait">竖屏上限</string>
+    <string name="max_landscape">横屏上限</string>
+    <string name="length_value">%1$d 字</string>
+
+    <string name="section_scroll">滚动</string>
+    <string name="steady_speed">匀速滚动</string>
+    <string name="steady_speed_summary">长弹幕不再加速；前一条完全进入屏幕后再放下一条，避免丢失</string>
+
+    <string name="section_apps">应用</string>
+    <string name="extra_apps">扩展应用</string>
+    <string name="extra_apps_summary">官方支持微信、QQ、短信等应用，可在此添加其他应用</string>
+    <string name="extra_apps_count">%1$d 个</string>
+    <string name="search_apps">搜索应用</string>
+    <string name="no_apps">没有找到应用</string>
+    <string name="back">返回</string>
+
+    <string name="section_about">关于</string>
+    <string name="version">版本</string>
+</resources>
