@@ -8,15 +8,20 @@ import android.graphics.Canvas
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,25 +44,28 @@ import com.chuanyi.hyperdanmaku.R
 import com.chuanyi.hyperdanmaku.config.Config
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import java.text.Collator
 
 private const val GET_INSTALLED_APPS = "com.android.permission.GET_INSTALLED_APPS"
 private const val ICON_SIZE_DP = 40
+private val SEARCH_RESULT_GAP = 12.dp
 
 private class AppInfo(val packageName: String, val label: String)
 
@@ -73,75 +82,124 @@ fun AppsScreen(settings: Settings, onBack: () -> Unit) {
         val selected = settings.extraApps
         value = withContext(Dispatchers.IO) { loadApps(context, selected) }
     }
-    var query by rememberSaveable { mutableStateOf("") }
-    val visible = remember(apps, query) {
-        val text = query.trim()
-        apps?.filter { it.label.contains(text, ignoreCase = true) || it.packageName.contains(text, ignoreCase = true) }
-    }
+    var searching by rememberSaveable { mutableStateOf(false) }
 
+    val searchBarAlpha = rememberGlassSearchBarAlpha(searching)
     val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = stringResource(R.string.extra_apps),
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
-                            contentDescription = stringResource(R.string.back),
-                            modifier = Modifier.size(24.dp),
-                            tint = MiuixTheme.colorScheme.onBackground,
-                        )
-                    }
-                },
-                bottomContent = {
-                    InputField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        onSearch = {},
-                        expanded = false,
-                        onExpandedChange = {},
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        label = stringResource(R.string.search_apps),
-                    )
-                },
-            )
-        },
-    ) { padding ->
-        if (visible.isNullOrEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                if (visible == null) {
-                    CircularProgressIndicator()
-                } else {
-                    Text(stringResource(R.string.no_apps), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                }
+    val listState = rememberLazyListState()
+    val backdrop = rememberLayerBackdrop()
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.graphicsLayer { alpha = searchBarAlpha.value },
+            topBar = {
+                GlassTopAppBar(
+                    title = stringResource(R.string.extra_apps),
+                    isContentScrolled = listState.canScrollBackward,
+                    contentModifier = Modifier.glassSearchBarTransition(searching) { 1f },
+                    backdrop = backdrop,
+                    scrollBehavior = scrollBehavior,
+                    progressiveBlur = true,
+                    navigationIcon = { BackButton(onBack) },
+                    actions = {
+                        BarButton(MiuixIcons.Symbol.Search, stringResource(R.string.search_apps)) { searching = true }
+                    },
+                )
+            },
+        ) { padding ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface),
+            ) {
+                AppList(
+                    apps = apps,
+                    settings = settings,
+                    listState = listState,
+                    contentPadding = PaddingValues(
+                        top = padding.calculateTopPadding() + 4.dp,
+                        bottom = padding.calculateBottomPadding() + 12.dp,
+                    ),
+                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                )
             }
-            return@Scaffold
         }
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-                .scrollEndHaptic()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+        AppSearch(apps, settings, searching, onDismiss = { searching = false })
+    }
+}
+
+@Composable
+private fun AppSearch(apps: List<AppInfo>?, settings: Settings, expanded: Boolean, onDismiss: () -> Unit) {
+    val listState = rememberLazyListState()
+    GlassSearchOverlay(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        label = stringResource(R.string.search_apps),
+        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + SEARCH_RESULT_GAP,
+        scrollOffset = {
+            when {
+                listState.layoutInfo.totalItemsCount == 0 -> 0f
+                listState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
+                else -> listState.firstVisibleItemScrollOffset.toFloat()
+            }
+        },
+    ) { query ->
+        val text = query.trim()
+        if (text.isEmpty()) return@GlassSearchOverlay
+        val results = remember(apps, text) {
+            apps?.filter { it.label.contains(text, ignoreCase = true) || it.packageName.contains(text, ignoreCase = true) }
+        }
+        val insets = WindowInsets.systemBars.asPaddingValues()
+        AppList(
+            apps = results,
+            settings = settings,
+            listState = listState,
             contentPadding = PaddingValues(
-                top = padding.calculateTopPadding() + 4.dp,
-                bottom = padding.calculateBottomPadding() + 12.dp,
+                top = insets.calculateTopPadding() + GlassSearchOverlayDefaults.BarHeight +
+                    GlassSearchOverlayDefaults.VerticalPadding * 2 + SEARCH_RESULT_GAP,
+                bottom = insets.calculateBottomPadding() + 12.dp,
             ),
-        ) {
-            items(visible, key = { it.packageName }) { app ->
-                Card(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    SwitchPreference(
-                        checked = app.packageName in settings.extraApps,
-                        onCheckedChange = { settings.setExtraApp(app.packageName, it) },
-                        title = app.label,
-                        summary = app.packageName,
-                        startAction = { AppIcon(app.packageName) },
-                    )
-                }
+        )
+    }
+}
+
+/** Shows a progress indicator while [apps] is null. */
+@Composable
+private fun AppList(
+    apps: List<AppInfo>?,
+    settings: Settings,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    if (apps.isNullOrEmpty()) {
+        Box(Modifier.fillMaxSize().padding(contentPadding).imePadding(), contentAlignment = Alignment.Center) {
+            if (apps == null) {
+                CircularProgressIndicator()
+            } else {
+                Text(stringResource(R.string.no_apps), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            }
+        }
+        return
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .scrollEndHaptic()
+            .then(modifier),
+        contentPadding = contentPadding,
+    ) {
+        items(apps, key = { it.packageName }) { app ->
+            GlassCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                SwitchPreference(
+                    checked = app.packageName in settings.extraApps,
+                    onCheckedChange = { settings.setExtraApp(app.packageName, it) },
+                    title = app.label,
+                    summary = app.packageName,
+                    startAction = { AppIcon(app.packageName) },
+                )
             }
         }
     }

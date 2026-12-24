@@ -22,7 +22,7 @@ class App : Application(), XposedServiceHelper.OnServiceListener {
     }
 
     companion object {
-        /** Connection to the framework, or null while the module is not active. */
+        /** Also null during startup, before the framework delivers its binder. */
         var xposed by mutableStateOf<XposedService?>(null)
             private set
     }

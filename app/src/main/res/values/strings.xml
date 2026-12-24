@@ -3,6 +3,7 @@
     <string name="app_name" translatable="false">HyperDanmaku</string>
     <string name="module_description">让澎湃 OS 的弹幕通知完整显示</string>
 
+    <string name="status_connecting">正在连接 LSPosed…</string>
     <string name="status_active">模块已激活</string>
     <string name="status_active_summary">%1$s %2$s · API %3$d</string>
     <string name="status_inactive">模块未激活</string>
@@ -16,6 +17,9 @@
     <string name="max_portrait">竖屏上限</string>
     <string name="max_landscape">横屏上限</string>
     <string name="length_value">%1$d 字</string>
+    <string name="length_range">输入 %1$d 到 %2$d 之间的数字</string>
+    <string name="cancel">取消</string>
+    <string name="confirm">确定</string>
 
     <string name="section_scroll">滚动</string>
     <string name="steady_speed">匀速滚动</string>
@@ -29,6 +33,9 @@
     <string name="no_apps">没有找到应用</string>
     <string name="back">返回</string>
 
-    <string name="section_about">关于</string>
-    <string name="version">版本</string>
+    <string name="about">关于</string>
+    <string name="version_value">版本 %1$s (%2$d)</string>
+    <string name="developers">开发者</string>
+    <string name="project">项目</string>
+    <string name="licenses">开源许可</string>
 </resources>

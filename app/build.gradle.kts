@@ -16,8 +16,8 @@ android {
         applicationId = "com.chuanyi.hyperdanmaku"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     buildTypes {
@@ -50,6 +50,7 @@ dependencies {
     compileOnly(libs.libxposed.api)
     implementation(libs.libxposed.service)
     implementation(libs.miuix.ui)
+    implementation(libs.miuix.glass)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.icons.symbol)
     implementation(libs.androidx.activity.compose)

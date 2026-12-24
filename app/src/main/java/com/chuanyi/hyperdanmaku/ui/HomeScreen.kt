@@ -1,15 +1,16 @@
 package com.chuanyi.hyperdanmaku.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -23,13 +24,14 @@ import com.chuanyi.hyperdanmaku.config.Config
 import io.github.libxposed.service.XposedService
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -38,14 +40,29 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.roundToInt
 
 @Composable
-fun HomeScreen(service: XposedService?, settings: Settings, onOpenApps: () -> Unit) {
+fun HomeScreen(service: XposedService?, settings: Settings, onOpenApps: () -> Unit, onOpenAbout: () -> Unit) {
     val scrollBehavior = MiuixScrollBehavior()
+    val listState = rememberLazyListState()
+    val backdrop = rememberLayerBackdrop()
+    var lengthEdit by remember { mutableStateOf<LengthEdit?>(null) }
+    var editingLength by remember { mutableStateOf(false) }
     Scaffold(
-        topBar = { TopAppBar(title = stringResource(R.string.app_name), scrollBehavior = scrollBehavior) },
+        topBar = {
+            GlassTopAppBar(
+                title = stringResource(R.string.app_name),
+                isContentScrolled = listState.canScrollBackward,
+                backdrop = backdrop,
+                scrollBehavior = scrollBehavior,
+                progressiveBlur = true,
+            )
+        },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(MiuixTheme.colorScheme.surface)
                 .scrollEndHaptic()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = PaddingValues(
@@ -54,7 +71,12 @@ fun HomeScreen(service: XposedService?, settings: Settings, onOpenApps: () -> Un
             ),
         ) {
             item { StatusCard(service) }
-            item { TextSection(settings) }
+            item {
+                TextSection(settings, onEditLength = {
+                    lengthEdit = it
+                    editingLength = true
+                })
+            }
             item {
                 Section(stringResource(R.string.section_scroll)) {
                     SwitchPreference(
@@ -83,23 +105,30 @@ fun HomeScreen(service: XposedService?, settings: Settings, onOpenApps: () -> Un
                 }
             }
             item {
-                Section(stringResource(R.string.section_about)) {
-                    BasicComponent(
-                        title = stringResource(R.string.version),
-                        summary = BuildConfig.VERSION_NAME,
+                GlassCard(modifier = Modifier.padding(horizontal = 12.dp).padding(top = 12.dp)) {
+                    ArrowPreference(
+                        title = stringResource(R.string.about),
+                        endActions = {
+                            Text(
+                                text = BuildConfig.VERSION_NAME,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        onClick = onOpenAbout,
                     )
                 }
             }
         }
+        LengthDialog(lengthEdit, editingLength, backdrop, onDismiss = { editingLength = false })
     }
 }
 
 @Composable
 private fun StatusCard(service: XposedService?) {
     val active = service != null
-    Card(
+    GlassCard(
         modifier = Modifier.padding(horizontal = 12.dp),
-        colors = CardDefaults.defaultColors(
+        colors = GlassCardDefaults.colors(
             color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error,
         ),
     ) {
@@ -120,7 +149,7 @@ private fun StatusCard(service: XposedService?) {
 }
 
 @Composable
-private fun TextSection(settings: Settings) {
+private fun TextSection(settings: Settings, onEditLength: (LengthEdit) -> Unit) {
     Section(stringResource(R.string.section_text)) {
         SwitchPreference(
             checked = settings.fullText,
@@ -144,12 +173,14 @@ private fun TextSection(settings: Settings) {
                     title = stringResource(R.string.max_portrait),
                     value = settings.maxPortrait,
                     onValueChange = settings::updateMaxPortrait,
+                    onEdit = onEditLength,
                     enabled = settings.available,
                 )
                 LengthSlider(
                     title = stringResource(R.string.max_landscape),
                     value = settings.maxLandscape,
                     onValueChange = settings::updateMaxLandscape,
+                    onEdit = onEditLength,
                     enabled = settings.available,
                 )
             }
@@ -157,26 +188,30 @@ private fun TextSection(settings: Settings) {
     }
 }
 
-/** Only commits the value when the finger is lifted, as every write goes through the framework. */
+/**
+ * Dragging moves in steps of [LENGTH_STEP]; tapping the row opens a dialog for an exact value.
+ * Only commits the value when the finger is lifted, as every write goes through the framework.
+ */
 @Composable
-private fun LengthSlider(title: String, value: Int, onValueChange: (Int) -> Unit, enabled: Boolean) {
-    var position by remember(value) { mutableFloatStateOf(value.toFloat()) }
-    val rounded = (position / LENGTH_STEP).roundToInt() * LENGTH_STEP
+private fun LengthSlider(
+    title: String,
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    onEdit: (LengthEdit) -> Unit,
+    enabled: Boolean,
+) {
+    var dragged by remember(value) { mutableStateOf<Float?>(null) }
+    val shown = dragged?.let { (it / LENGTH_STEP).roundToInt() * LENGTH_STEP } ?: value
     SliderPreference(
-        value = position,
-        onValueChange = { position = it },
+        value = dragged ?: value.toFloat(),
+        onValueChange = { dragged = it },
         title = title,
-        valueText = stringResource(R.string.length_value, rounded),
-        onValueChangeFinished = { onValueChange(rounded) },
+        valueText = stringResource(R.string.length_value, shown),
+        onClick = { onEdit(LengthEdit(title, value, onValueChange)) },
+        onValueChangeFinished = { onValueChange(shown) },
         valueRange = Config.LENGTH_RANGE.first.toFloat()..Config.LENGTH_RANGE.last.toFloat(),
         enabled = enabled,
     )
-}
-
-@Composable
-internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    SmallTitle(text = title, modifier = Modifier.padding(top = 12.dp))
-    Card(modifier = Modifier.padding(horizontal = 12.dp), content = content)
 }
 
 private const val LENGTH_STEP = 5
